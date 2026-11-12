@@ -14,6 +14,7 @@ import smk.adzikro.yodavoli.core.data.dto.LoginResponseDto
 import smk.adzikro.yodavoli.core.data.dto.RegisterRequestDto
 import smk.adzikro.yodavoli.core.data.dto.UserProfileDto
 import smk.adzikro.yodavoli.core.data.dto.toDomain
+import smk.adzikro.yodavoli.utils.myDebug
 
 class AuthApi(
     private val client: HttpClient
@@ -56,15 +57,18 @@ class AuthApi(
                     )
                 )
             }
-
+            myDebug("sebelum regis $response")
             if (response.status.isSuccess()) {
                 val body = response.body<LoginResponseDto>()
+                myDebug("regis $body")
                 ApiClient.authToken = body.token
                 Result.success(body.user.toDomain())
             } else {
+                myDebug("regis $response")
                 response.toResult<UserProfile>()
             }
         } catch (e: Exception) {
+            myDebug("regis ${e.message}")
             Result.failure(Exception("Tidak dapat terhubung ke server: ${e.message}"))
         }
     }

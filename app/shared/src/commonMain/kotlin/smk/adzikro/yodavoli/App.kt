@@ -11,11 +11,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
+import smk.adzikro.yodavoli.screens.AddAthleteRoute
 import smk.adzikro.yodavoli.screens.DashboardRoute
 import smk.adzikro.yodavoli.screens.HasilAnalisisScreen
 import smk.adzikro.yodavoli.screens.InputPengukuranRoute
 import smk.adzikro.yodavoli.screens.LoginRoute
 import smk.adzikro.yodavoli.screens.RegisterRoute
+import smk.adzikro.yodavoli.shared.viewmodel.AddAthleteViewModel
 import smk.adzikro.yodavoli.shared.viewmodel.AthleteListViewModel
 import smk.adzikro.yodavoli.shared.viewmodel.InputPengukuranViewModel
 import smk.adzikro.yodavoli.shared.viewmodel.LoginViewModel
@@ -58,7 +60,17 @@ fun App() {
                         onMulaiIdentifikasi = { athleteId ->
                             currentScreen = Screen.InputPengukuran(athleteId)
                         },
+                        onTambahAtlet = { currentScreen = Screen.AddAthlete },
                         onLogout = { currentScreen = Screen.Login }
+                    )
+                }
+
+                is Screen.AddAthlete -> {
+                    val addAthleteViewModel: AddAthleteViewModel = koinViewModel()
+                    AddAthleteRoute(
+                        viewModel = addAthleteViewModel,
+                        onSaveSuccess = { currentScreen = Screen.Dashboard },
+                        onBack = { currentScreen = Screen.Dashboard }
                     )
                 }
 
@@ -87,6 +99,7 @@ sealed class Screen {
     data object Login : Screen()
     data object Register : Screen()
     data object Dashboard : Screen()
+    data object AddAthlete : Screen()
     data class InputPengukuran(val athleteId: String = "ath_1") : Screen()
     data object HasilAnalisis : Screen()
 }

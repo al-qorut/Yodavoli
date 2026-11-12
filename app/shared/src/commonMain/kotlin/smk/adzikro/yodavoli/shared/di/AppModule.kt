@@ -22,6 +22,7 @@ import smk.adzikro.yodavoli.core.measurement.SaveMeasurementSessionUseCase
 import smk.adzikro.yodavoli.core.usecase.CompareAthletesUseCase
 import smk.adzikro.yodavoli.core.usecase.IdentifyTalentUseCase
 import smk.adzikro.yodavoli.core.usecase.ResultRepository
+import smk.adzikro.yodavoli.shared.viewmodel.AddAthleteViewModel
 import smk.adzikro.yodavoli.shared.viewmodel.AthleteListViewModel
 import smk.adzikro.yodavoli.shared.viewmodel.IdentifyTalentViewModel
 import smk.adzikro.yodavoli.shared.viewmodel.InputPengukuranViewModel
@@ -51,6 +52,7 @@ val appModule = module {
     // ViewModels
     viewModel { LoginViewModel(loginUseCase = get()) }
     viewModel { RegisterViewModel(registerUseCase = get()) }
+    viewModel { AddAthleteViewModel(athleteUseCases = get()) }
     viewModel { AthleteListViewModel(athleteUseCases = get()) }
     viewModel { IdentifyTalentViewModel(identifyTalentUseCase = get()) }
     viewModel { InputPengukuranViewModel(saveMeasurementSessionUseCase = get(), identifyTalentUseCase = get()) }

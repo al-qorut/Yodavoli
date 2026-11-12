@@ -6,20 +6,23 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import smk.adzikro.yodavoli.core.athlete.PlayerPosition
+import smk.adzikro.yodavoli.core.data.dto.TalentIdentificationResultDto
+import smk.adzikro.yodavoli.core.fuzzy.TalentCategory
 import smk.adzikro.yodavoli.core.usecase.IdentifyTalentUseCase
+import smk.adzikro.yodavoli.core.usecase.TalentIdentificationResult
 import smk.adzikro.yodavoli.server.repository.ServerMeasurementRepository
 import smk.adzikro.yodavoli.server.repository.ServerResultRepository
 
 @Serializable
 data class IdentifyRequest(
-    val athleteId: String,
+    @SerialName("athlete_id") val athleteId: String,
     val position: String = "UNIVERSAL"
 )
 
 fun Route.analysisRoutes() {
-    // Instance repository server-side (Exposed)
     val measurementRepo = ServerMeasurementRepository()
     val resultRepo = ServerResultRepository()
     val identifyUseCase = IdentifyTalentUseCase(measurementRepo, resultRepo)
@@ -37,7 +40,7 @@ fun Route.analysisRoutes() {
                 athleteId = body.athleteId,
                 preferredPosition = position
             ).fold(
-                onSuccess = { result -> call.respond(result) },
+                onSuccess = { result -> call.respond(result.toDto()) },
                 onFailure = { e ->
                     call.respond(
                         HttpStatusCode.BadRequest,
@@ -47,4 +50,23 @@ fun Route.analysisRoutes() {
             )
         }
     }
+}
+
+private fun TalentIdentificationResult.toDto() = TalentIdentificationResultDto(
+    athleteId = athleteId,
+    finalScore = finalScore,
+    category = category.asStringName(),
+    indicatorScores = indicatorScores.mapKeys { it.key.name },
+    recommendedPosition = recommendedPosition.name,
+    timestamp = timestamp.toString(),
+    isConsistentAhp = isConsistentAhp,
+    consistencyRatio = consistencyRatio
+)
+
+private fun TalentCategory.asStringName(): String = when (this) {
+    is TalentCategory.TidakBerbakat -> "TidakBerbakat"
+    is TalentCategory.KurangBerbakat -> "KurangBerbakat"
+    is TalentCategory.Berbakat -> "Berbakat"
+    is TalentCategory.SangatBerbakat -> "SangatBerbakat"
+    is TalentCategory.LuarBiasa -> "LuarBiasa"
 }

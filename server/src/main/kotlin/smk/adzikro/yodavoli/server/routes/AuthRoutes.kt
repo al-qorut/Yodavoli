@@ -6,6 +6,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
@@ -24,9 +25,9 @@ data class LoginRequest(val email: String, val password: String)
 data class RegisterRequest(
     val email: String,
     val password: String,
-    val fullName: String,
+    @SerialName("full_name") val fullName: String,
     val role: String = "PELATIH",
-    val clubId: String? = null
+    @SerialName("club_id") val clubId: String? = null
 )
 
 @Serializable

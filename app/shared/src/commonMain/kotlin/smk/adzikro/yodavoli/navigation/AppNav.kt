@@ -6,11 +6,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import org.koin.compose.viewmodel.koinViewModel
+import smk.adzikro.yodavoli.screens.AddAthleteRoute
 import smk.adzikro.yodavoli.screens.DashboardRoute
 import smk.adzikro.yodavoli.screens.HasilAnalisisScreen
 import smk.adzikro.yodavoli.screens.InputPengukuranRoute
 import smk.adzikro.yodavoli.screens.LoginRoute
 import smk.adzikro.yodavoli.screens.RegisterRoute
+import smk.adzikro.yodavoli.shared.viewmodel.AddAthleteViewModel
 import smk.adzikro.yodavoli.shared.viewmodel.AthleteListViewModel
 import smk.adzikro.yodavoli.shared.viewmodel.InputPengukuranViewModel
 import smk.adzikro.yodavoli.shared.viewmodel.LoginViewModel
@@ -22,6 +24,7 @@ sealed class NavScreen {
     data object Login : NavScreen()
     data object Register : NavScreen()
     data object Dashboard : NavScreen()
+    data object AddAthlete : NavScreen()
     data class InputPengukuran(val athleteId: String = "ath_1") : NavScreen()
     data object HasilAnalisis : NavScreen()
 }
@@ -55,7 +58,16 @@ fun SibatvoliApp() {
                     onMulaiIdentifikasi = { athleteId ->
                         currentScreen = NavScreen.InputPengukuran(athleteId)
                     },
+                    onTambahAtlet = { currentScreen = NavScreen.AddAthlete },
                     onLogout = { currentScreen = NavScreen.Login }
+                )
+            }
+            is NavScreen.AddAthlete -> {
+                val addAthleteViewModel: AddAthleteViewModel = koinViewModel()
+                AddAthleteRoute(
+                    viewModel = addAthleteViewModel,
+                    onSaveSuccess = { currentScreen = NavScreen.Dashboard },
+                    onBack = { currentScreen = NavScreen.Dashboard }
                 )
             }
             is NavScreen.InputPengukuran -> {

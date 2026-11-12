@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.ChevronRight
@@ -30,6 +31,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +64,7 @@ import smk.adzikro.yodavoli.theme.TextSecondary
 fun DashboardRoute(
     viewModel: AthleteListViewModel = koinViewModel(),
     onMulaiIdentifikasi: (String) -> Unit,
+    onTambahAtlet: () -> Unit,
     onLogout: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
@@ -70,18 +73,21 @@ fun DashboardRoute(
         viewModel.loadAthletes()
     }
 
+    val startMeasurement = onMulaiIdentifikasi
+
     DashboardScreen(
         athletes = state.athletes,
         isLoading = state.isLoading,
         errorMessage = state.errorMessage,
         onMulaiIdentifikasi = {
             val athleteId = state.athletes.firstOrNull()?.id ?: "ath_1"
-            onMulaiIdentifikasi(athleteId)
+            startMeasurement(athleteId)
         },
+        onTambahAtlet = onTambahAtlet,
         onLogout = onLogout,
         onRetry = { viewModel.loadAthletes() },
         onSelectAthlete = { athlete ->
-            onMulaiIdentifikasi(athlete.id)
+            startMeasurement(athlete.id)
         }
     )
 }
@@ -92,6 +98,7 @@ fun DashboardScreen(
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onMulaiIdentifikasi: () -> Unit = {},
+    onTambahAtlet: () -> Unit = {},
     onLogout: () -> Unit = {},
     onRetry: () -> Unit = {},
     onSelectAthlete: (Athlete) -> Unit = {}
@@ -114,6 +121,15 @@ fun DashboardScreen(
                 }
             )
         },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onTambahAtlet,
+                containerColor = SecondaryAmber,
+                contentColor = Color.White
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Tambah Atlet")
+            }
+        },
         bottomBar = {
             NavigationBar(containerColor = SurfaceWhite) {
                 NavigationBarItem(
@@ -124,9 +140,9 @@ fun DashboardScreen(
                 )
                 NavigationBarItem(
                     selected = false,
-                    onClick = onMulaiIdentifikasi,
+                    onClick = onTambahAtlet,
                     icon = { Icon(Icons.Default.AddCircle, null) },
-                    label = { Text("Input Data") }
+                    label = { Text("Tambah Atlet") }
                 )
                 NavigationBarItem(
                     selected = false,
@@ -191,7 +207,7 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Daftar Atlet Real Server",
+                    text = "Daftar Atlet Server",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -234,11 +250,19 @@ fun DashboardScreen(
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Belum ada data atlet dari server",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Belum ada data atlet",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                            Button(onClick = onTambahAtlet) {
+                                Text("Tambah Atlet Sekarang")
+                            }
+                        }
                     }
                 }
             }
