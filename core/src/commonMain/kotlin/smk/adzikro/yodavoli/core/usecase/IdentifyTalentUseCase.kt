@@ -1,5 +1,6 @@
 package smk.adzikro.yodavoli.core.usecase
 
+import kotlin.time.Clock
 import smk.adzikro.yodavoli.core.ahp.AhpCalculator
 import smk.adzikro.yodavoli.core.ahp.DefaultWeights
 import smk.adzikro.yodavoli.core.ahp.buildMatrixFromPairwise
@@ -12,7 +13,6 @@ import smk.adzikro.yodavoli.core.fuzzy.TalentCategory
 import smk.adzikro.yodavoli.core.measurement.IndicatorType
 import smk.adzikro.yodavoli.core.measurement.Measurement
 import smk.adzikro.yodavoli.core.measurement.MeasurementRepository
-import kotlin.time.Clock
 
 /**
  * UseCase orkestrasi utama:
@@ -74,7 +74,7 @@ class IdentifyTalentUseCase(
             category = category,
             indicatorScores = indicatorScores,
             recommendedPosition = recommendedPosition,
-            timestamp = Clock.System.now(),
+            timestamp = kotlinx.datetime.Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds()),
             isConsistentAhp = isConsistent,
             consistencyRatio = cr
         )

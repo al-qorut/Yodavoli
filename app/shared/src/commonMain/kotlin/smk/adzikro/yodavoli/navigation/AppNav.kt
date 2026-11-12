@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 import org.koin.compose.viewmodel.koinViewModel
 import smk.adzikro.yodavoli.screens.AddAthleteRoute
 import smk.adzikro.yodavoli.screens.DashboardRoute
-import smk.adzikro.yodavoli.screens.HasilAnalisisScreen
+import smk.adzikro.yodavoli.screens.HasilAnalisisRoute
 import smk.adzikro.yodavoli.screens.InputPengukuranRoute
 import smk.adzikro.yodavoli.screens.LoginRoute
 import smk.adzikro.yodavoli.screens.RegisterRoute
@@ -26,7 +26,7 @@ sealed class NavScreen {
     data object Dashboard : NavScreen()
     data object AddAthlete : NavScreen()
     data class InputPengukuran(val athleteId: String = "ath_1") : NavScreen()
-    data object HasilAnalisis : NavScreen()
+    data class HasilAnalisis(val athleteId: String = "ath_1") : NavScreen()
 }
 
 @Composable
@@ -58,6 +58,9 @@ fun SibatvoliApp() {
                     onMulaiIdentifikasi = { athleteId ->
                         currentScreen = NavScreen.InputPengukuran(athleteId)
                     },
+                    onLihatHasil = { athleteId ->
+                        currentScreen = NavScreen.HasilAnalisis(athleteId)
+                    },
                     onTambahAtlet = { currentScreen = NavScreen.AddAthlete },
                     onLogout = { currentScreen = NavScreen.Login }
                 )
@@ -74,14 +77,17 @@ fun SibatvoliApp() {
                 val viewModel: InputPengukuranViewModel = koinViewModel()
                 InputPengukuranRoute(
                     athleteId = screen.athleteId,
-                    onNavigateToHasil = { _ -> currentScreen = NavScreen.HasilAnalisis },
+                    onNavigateToHasil = { athleteId -> currentScreen = NavScreen.HasilAnalisis(athleteId) },
                     onBack = { currentScreen = NavScreen.Dashboard },
                     viewModel = viewModel
                 )
             }
-            is NavScreen.HasilAnalisis -> HasilAnalisisScreen(
-                onSelesai = { currentScreen = NavScreen.Dashboard }
-            )
+            is NavScreen.HasilAnalisis -> {
+                HasilAnalisisRoute(
+                    athleteId = screen.athleteId,
+                    onSelesai = { currentScreen = NavScreen.Dashboard }
+                )
+            }
         }
     }
 }

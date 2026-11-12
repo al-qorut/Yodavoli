@@ -64,6 +64,7 @@ import smk.adzikro.yodavoli.theme.TextSecondary
 fun DashboardRoute(
     viewModel: AthleteListViewModel = koinViewModel(),
     onMulaiIdentifikasi: (String) -> Unit,
+    onLihatHasil: (String) -> Unit,
     onTambahAtlet: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -74,6 +75,7 @@ fun DashboardRoute(
     }
 
     val startMeasurement = onMulaiIdentifikasi
+    val viewResult = onLihatHasil
 
     DashboardScreen(
         athletes = state.athletes,
@@ -81,13 +83,21 @@ fun DashboardRoute(
         errorMessage = state.errorMessage,
         onMulaiIdentifikasi = {
             val athleteId = state.athletes.firstOrNull()?.id ?: "ath_1"
-            startMeasurement(athleteId)
+            viewModel.checkAthleteAnalysisStatus(
+                athleteId = athleteId,
+                onHasBeenAnalyzed = { id -> viewResult(id) },
+                onNotAnalyzed = { id -> startMeasurement(id) }
+            )
         },
         onTambahAtlet = onTambahAtlet,
         onLogout = onLogout,
         onRetry = { viewModel.loadAthletes() },
         onSelectAthlete = { athlete ->
-            startMeasurement(athlete.id)
+            viewModel.checkAthleteAnalysisStatus(
+                athleteId = athlete.id,
+                onHasBeenAnalyzed = { id -> viewResult(id) },
+                onNotAnalyzed = { id -> startMeasurement(id) }
+            )
         }
     )
 }

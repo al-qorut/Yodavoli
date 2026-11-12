@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import smk.adzikro.yodavoli.core.athlete.Athlete
 import smk.adzikro.yodavoli.core.athlete.AthleteUseCases
+import smk.adzikro.yodavoli.core.data.remote.AnalysisApi
 
 /**
  * State untuk daftar atlet.
@@ -25,11 +26,33 @@ data class AthleteListState(
  * ViewModel untuk menampilkan & mengelola daftar atlet.
  */
 class AthleteListViewModel(
-    private val athleteUseCases: AthleteUseCases
+    private val athleteUseCases: AthleteUseCases,
+    private val analysisApi: AnalysisApi
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AthleteListState())
     val state: StateFlow<AthleteListState> = _state.asStateFlow()
+
+    fun checkAthleteAnalysisStatus(
+        athleteId: String,
+        onHasBeenAnalyzed: (String) -> Unit,
+        onNotAnalyzed: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            analysisApi.getLatestResult(athleteId).fold(
+                onSuccess = { result ->
+                    if (result != null) {
+                        onHasBeenAnalyzed(athleteId)
+                    } else {
+                        onNotAnalyzed(athleteId)
+                    }
+                },
+                onFailure = {
+                    onNotAnalyzed(athleteId)
+                }
+            )
+        }
+    }
 
     /**
      * Memuat daftar atlet (opsional filter klub).

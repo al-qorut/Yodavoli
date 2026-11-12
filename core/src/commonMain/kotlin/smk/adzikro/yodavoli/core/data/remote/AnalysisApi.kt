@@ -2,6 +2,7 @@ package smk.adzikro.yodavoli.core.data.remote
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.isSuccess
@@ -39,6 +40,22 @@ class AnalysisApi(
             }
         } catch (e: Exception) {
             Result.failure(Exception("Gagal menjalankan analisis: ${e.message}"))
+        }
+    }
+
+    suspend fun getLatestResult(athleteId: String): Result<TalentIdentificationResult?> {
+        return try {
+            val response = client.get("/api/v1/analysis/result/$athleteId")
+            if (response.status.isSuccess()) {
+                val dto = response.body<TalentIdentificationResultDto?>()
+                Result.success(dto?.toDomain())
+            } else if (response.status.value == 404) {
+                Result.success(null)
+            } else {
+                response.toResult()
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Gagal memuat hasil analisis: ${e.message}"))
         }
     }
 }

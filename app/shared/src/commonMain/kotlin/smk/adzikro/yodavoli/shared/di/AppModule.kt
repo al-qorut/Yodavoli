@@ -53,7 +53,7 @@ val appModule = module {
     viewModel { LoginViewModel(loginUseCase = get()) }
     viewModel { RegisterViewModel(registerUseCase = get()) }
     viewModel { AddAthleteViewModel(athleteUseCases = get()) }
-    viewModel { AthleteListViewModel(athleteUseCases = get()) }
+    viewModel { AthleteListViewModel(athleteUseCases = get(), analysisApi = get()) }
     viewModel { IdentifyTalentViewModel(identifyTalentUseCase = get()) }
     viewModel { InputPengukuranViewModel(saveMeasurementSessionUseCase = get(), identifyTalentUseCase = get()) }
 }

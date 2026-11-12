@@ -13,7 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
 import smk.adzikro.yodavoli.screens.AddAthleteRoute
 import smk.adzikro.yodavoli.screens.DashboardRoute
-import smk.adzikro.yodavoli.screens.HasilAnalisisScreen
+import smk.adzikro.yodavoli.screens.HasilAnalisisRoute
 import smk.adzikro.yodavoli.screens.InputPengukuranRoute
 import smk.adzikro.yodavoli.screens.LoginRoute
 import smk.adzikro.yodavoli.screens.RegisterRoute
@@ -60,6 +60,9 @@ fun App() {
                         onMulaiIdentifikasi = { athleteId ->
                             currentScreen = Screen.InputPengukuran(athleteId)
                         },
+                        onLihatHasil = { athleteId ->
+                            currentScreen = Screen.HasilAnalisis(athleteId)
+                        },
                         onTambahAtlet = { currentScreen = Screen.AddAthlete },
                         onLogout = { currentScreen = Screen.Login }
                     )
@@ -78,15 +81,18 @@ fun App() {
                     val viewModel: InputPengukuranViewModel = koinViewModel()
                     InputPengukuranRoute(
                         athleteId = screen.athleteId,
-                        onNavigateToHasil = { currentScreen = Screen.HasilAnalisis },
+                        onNavigateToHasil = { athleteId -> currentScreen = Screen.HasilAnalisis(athleteId) },
                         onBack = { currentScreen = Screen.Dashboard },
                         viewModel = viewModel
                     )
                 }
 
-                is Screen.HasilAnalisis -> HasilAnalisisScreen(
-                    onSelesai = { currentScreen = Screen.Dashboard }
-                )
+                is Screen.HasilAnalisis -> {
+                    HasilAnalisisRoute(
+                        athleteId = screen.athleteId,
+                        onSelesai = { currentScreen = Screen.Dashboard }
+                    )
+                }
             }
         }
     }
@@ -101,5 +107,5 @@ sealed class Screen {
     data object Dashboard : Screen()
     data object AddAthlete : Screen()
     data class InputPengukuran(val athleteId: String = "ath_1") : Screen()
-    data object HasilAnalisis : Screen()
+    data class HasilAnalisis(val athleteId: String = "ath_1") : Screen()
 }

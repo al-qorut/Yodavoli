@@ -4,6 +4,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import kotlinx.serialization.SerialName
@@ -48,6 +49,16 @@ fun Route.analysisRoutes() {
                     )
                 }
             )
+        }
+
+        get("/result/{athleteId}") {
+            val athleteId = call.parameters["athleteId"]!!
+            val result = resultRepo.getLatestByAthlete(athleteId).getOrNull()
+            if (result != null) {
+                call.respond(result.toDto())
+            } else {
+                call.respond(HttpStatusCode.NotFound, mapOf("error" to "Hasil analisis belum ditemukan"))
+            }
         }
     }
 }

@@ -28,29 +28,59 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.koin.compose.koinInject
+import smk.adzikro.yodavoli.core.data.remote.AnalysisApi
+import smk.adzikro.yodavoli.core.usecase.TalentIdentificationResult
 import smk.adzikro.yodavoli.theme.PrimaryBlue
 import smk.adzikro.yodavoli.theme.SecondaryAmber
 import smk.adzikro.yodavoli.theme.SuccessGreen
 import smk.adzikro.yodavoli.theme.SurfaceWhite
 import smk.adzikro.yodavoli.theme.TextSecondary
 
-// screens/HasilAnalisisScreen.kt
 @Composable
-fun HasilAnalisisScreen(onSelesai: () -> Unit) {
-    // Dummy data
-    val skorKeberbakatan = 82.5f
-    val kategori = when {
-        skorKeberbakatan >= 90 -> "Luar Biasa"
-        skorKeberbakatan >= 75 -> "Berbakat"
-        skorKeberbakatan >= 60 -> "Potensial"
-        else -> "Tidak Berbakat"
+fun HasilAnalisisRoute(
+    athleteId: String,
+    onSelesai: () -> Unit
+) {
+    val analysisApi: AnalysisApi = koinInject()
+    var result by remember { mutableStateOf<TalentIdentificationResult?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(athleteId) {
+        isLoading = true
+        analysisApi.getLatestResult(athleteId).onSuccess {
+            result = it
+        }
+        isLoading = false
     }
-    val rekomendasiPosisi = listOf("Spiker", "Setter")
+
+    HasilAnalisisScreen(
+        result = result,
+        isLoading = isLoading,
+        onSelesai = onSelesai
+    )
+}
+
+@Composable
+fun HasilAnalisisScreen(
+    result: TalentIdentificationResult? = null,
+    isLoading: Boolean = false,
+    onSelesai: () -> Unit = {}
+) {
+    val skorKeberbakatan = result?.finalScore?.toFloat() ?: 0.0f
+    val rawCategory = result?.category?.toString() ?: "Belum Dianalisis"
+    val kategori = rawCategory.substringAfterLast(".").replace("Object", "").replace("object", "")
+    val rekomendasiPosisi = listOf(result?.recommendedPosition?.name ?: "UNIVERSAL")
 
     Scaffold(
         topBar = {
@@ -63,90 +93,98 @@ fun HasilAnalisisScreen(onSelesai: () -> Unit) {
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(24.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            Text(
-                text = "Skor Keberbakatan",
-                style = MaterialTheme.typography.titleMedium,
-                color = TextSecondary
-            )
-
-            // Gauge Chart sederhana (bisa diganti dengan library chart)
+        if (isLoading) {
             Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(220.dp)
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(
-                    progress = { skorKeberbakatan / 100f },
-                    modifier = Modifier.fillMaxSize(),
-                    strokeWidth = 16.dp,
-                    color = SecondaryAmber,
-                    trackColor = Color(0xFFE2E8F0)
+                CircularProgressIndicator()
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                Text(
+                    text = "Skor Keberbakatan",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextSecondary
                 )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "${skorKeberbakatan.toInt()}%",
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryBlue
-                    )
-                    Text(kategori, color = TextSecondary)
-                }
-            }
 
-            // Kategori Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = SurfaceWhite)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Kategori", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-                    Text(
-                        text = kategori,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryBlue
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(220.dp)
+                ) {
+                    CircularProgressIndicator(
+                        progress = { skorKeberbakatan / 100f },
+                        modifier = Modifier.fillMaxSize(),
+                        strokeWidth = 16.dp,
+                        color = SecondaryAmber,
+                        trackColor = Color(0xFFE2E8F0)
                     )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "${skorKeberbakatan.toInt()}%",
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryBlue
+                        )
+                        Text(kategori, color = TextSecondary)
+                    }
                 }
-            }
 
-            // Rekomendasi Posisi
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = SurfaceWhite)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Rekomendasi Posisi", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-                    Spacer(Modifier.height(8.dp))
-                    rekomendasiPosisi.forEach { posisi ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        ) {
-                            Icon(Icons.Default.CheckCircle, null, tint = SuccessGreen)
-                            Spacer(Modifier.width(8.dp))
-                            Text(posisi, fontWeight = FontWeight.Medium)
+                // Kategori Card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Kategori", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        Text(
+                            text = kategori,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryBlue
+                        )
+                    }
+                }
+
+                // Rekomendasi Posisi
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("Rekomendasi Posisi", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        Spacer(Modifier.height(8.dp))
+                        rekomendasiPosisi.forEach { posisi ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, null, tint = SuccessGreen)
+                                Spacer(Modifier.width(8.dp))
+                                Text(posisi, fontWeight = FontWeight.Medium)
+                            }
                         }
                     }
                 }
-            }
 
-            Button(
-                onClick = onSelesai,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SecondaryAmber),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Selesai & Kembali ke Dashboard", fontWeight = FontWeight.SemiBold)
+                Button(
+                    onClick = onSelesai,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SecondaryAmber),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Selesai & Kembali ke Dashboard", fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
