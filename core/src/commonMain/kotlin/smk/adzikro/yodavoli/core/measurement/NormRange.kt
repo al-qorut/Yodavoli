@@ -224,7 +224,17 @@ object NormRange {
     )
 
     /**
+     * Konversi kode legasi / alias ke kode resmi.
+     */
+    fun normalizeCode(code: String): String = when (code) {
+        "ANT_HEIGHT" -> "ANT_TB"
+        "ANT_ARM_SPAN" -> "ANT_PL"
+        "BIO_LEG_POWER" -> "FIS_PT"
+        else -> code
+    }
+
+    /**
      * Mendapatkan norma berdasarkan kode sub-indikator.
      */
-    fun get(code: String): Norm? = norms[code]
+    fun get(code: String): Norm? = norms[normalizeCode(code)]
 }

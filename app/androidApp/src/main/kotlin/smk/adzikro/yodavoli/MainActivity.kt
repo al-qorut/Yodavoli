@@ -7,12 +7,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import org.koin.android.ext.koin.androidContext
+import smk.adzikro.yodavoli.core.auth.TokenStorage
 import smk.adzikro.yodavoli.shared.di.initKoin
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        TokenStorage.init(applicationContext)
 
         try {
             initKoin {

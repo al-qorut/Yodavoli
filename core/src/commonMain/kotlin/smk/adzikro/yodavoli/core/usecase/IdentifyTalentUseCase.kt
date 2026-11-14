@@ -13,6 +13,8 @@ import smk.adzikro.yodavoli.core.fuzzy.TalentCategory
 import smk.adzikro.yodavoli.core.measurement.IndicatorType
 import smk.adzikro.yodavoli.core.measurement.Measurement
 import smk.adzikro.yodavoli.core.measurement.MeasurementRepository
+import smk.adzikro.yodavoli.core.measurement.Norm
+import smk.adzikro.yodavoli.core.measurement.NormRange
 
 /**
  * UseCase orkestrasi utama:
@@ -50,7 +52,7 @@ class IdentifyTalentUseCase(
             )
         }
 
-        // 2. Hitung skor Fuzzy per indikator
+        // 2. Hitung skor Fuzzy/Norm per indikator
         val indicatorScores = calculateIndicatorScores(measurements)
 
         // 3. Ambil bobot AHP
@@ -90,34 +92,66 @@ class IdentifyTalentUseCase(
     // -------------------------------------------------------------------------
 
     /**
-     * Menghitung skor Fuzzy untuk setiap IndicatorType yang ada datanya.
-     * Saat ini contoh implementasi fokus pada Antropometrik (TB + PL).
-     * Indikator lain bisa ditambahkan kemudian.
+     * Menghitung skor Fuzzy/Norm untuk setiap IndicatorType berdasarkan data pengukuran.
      */
     private fun calculateIndicatorScores(
         measurements: List<Measurement>
     ): Map<IndicatorType, Double> {
         val scores = mutableMapOf<IndicatorType, Double>()
+        val grouped = measurements.groupBy { it.indicatorType }
 
-        // --- Antropometrik (contoh: Tinggi Badan + Panjang Lengan) ---
-        val height = measurements.find { it.subIndicatorCode == "ANT_HEIGHT" }?.value
-        val armSpan = measurements.find { it.subIndicatorCode == "ANT_ARM_SPAN" }?.value
+        grouped.forEach { (type, typeMeasurements) ->
+            if (typeMeasurements.isEmpty()) return@forEach
 
-        if (height != null && armSpan != null) {
-            val fuzzyResult = runAnthropometricFuzzy(height, armSpan)
-            scores[IndicatorType.ANTHROPOMETRIC] = fuzzyResult.score
-        }
+            var totalSubScore = 0.0
+            var count = 0
 
-        // Placeholder untuk indikator lain (nanti diisi rule + MF masing-masing)
-        // PHYSIOLOGICAL, BIOMOTOR, PSYCHOLOGICAL, TECHNICAL
-        // Untuk sementara beri nilai netral jika belum ada rule
-        IndicatorType.entries.forEach { type ->
-            if (type !in scores) {
-                scores[type] = 50.0          // nilai netral sementara
+            typeMeasurements.forEach { m ->
+                val norm = NormRange.get(m.subIndicatorCode)
+                if (norm != null) {
+                    val subScore = calculateSubIndicatorScore(m.subIndicatorCode, m.value, norm)
+                    totalSubScore += subScore
+                    count++
+                }
+            }
+
+            val normScore = if (count > 0) totalSubScore / count else 50.0
+
+            if (type == IndicatorType.ANTHROPOMETRIC) {
+                val height = typeMeasurements.find { NormRange.normalizeCode(it.subIndicatorCode) == "ANT_TB" }?.value
+                val armSpan = typeMeasurements.find { NormRange.normalizeCode(it.subIndicatorCode) == "ANT_PL" }?.value
+
+                if (height != null && armSpan != null) {
+                    val fuzzyResult = runAnthropometricFuzzy(height, armSpan)
+                    // Gabungkan hasil Fuzzy Mamdani dan skor norma kontinu untuk responsivitas presisi
+                    scores[type] = (fuzzyResult.score + normScore) / 2.0
+                } else {
+                    scores[type] = normScore
+                }
+            } else {
+                scores[type] = normScore
             }
         }
 
         return scores
+    }
+
+    private fun calculateSubIndicatorScore(code: String, value: Double, norm: Norm): Double {
+        val normalizedCode = NormRange.normalizeCode(code)
+        val isLowerBetter = normalizedCode == "FIS_KR" || normalizedCode == "FIS_WR"
+        return if (isLowerBetter) {
+            when {
+                value >= norm.max -> 0.0
+                value <= norm.ideal -> 100.0
+                else -> (norm.max - value) / (norm.max - norm.ideal) * 100.0
+            }
+        } else {
+            when {
+                value <= norm.min -> 0.0
+                value >= norm.ideal -> 100.0
+                else -> (value - norm.min) / (norm.ideal - norm.min) * 100.0
+            }
+        }.coerceIn(0.0, 100.0)
     }
 
     private fun runAnthropometricFuzzy(height: Double, armSpan: Double): FuzzyResult {
@@ -147,7 +181,6 @@ class IdentifyTalentUseCase(
             return Triple(DefaultWeights.asMap, true, 0.0)
         }
 
-        // Contoh pairwise sederhana (bisa diganti input dari UI pakar)
         val criteria = DefaultWeights.criteriaOrder
         val pairwise = mapOf(
             ("ANTHROPOMETRIC" to "PHYSIOLOGICAL") to 1.0,
@@ -167,7 +200,6 @@ class IdentifyTalentUseCase(
             return Triple(DefaultWeights.asMap, true, 0.0)
         }
 
-        // Mapping nama kriteria AHP → IndicatorType name
         return Triple(ahpResult.weights, ahpResult.isConsistent, ahpResult.consistencyRatio)
     }
 
@@ -184,8 +216,7 @@ class IdentifyTalentUseCase(
             weightSum += w
         }
 
-        return if (weightSum == 0.0) 0.0 else total / weightSum * weightSum
-        // karena weightSum seharusnya ≈ 1.0, total sudah merupakan weighted average
+        return if (weightSum == 0.0) 0.0 else total / weightSum
     }
 
     /**

@@ -18,7 +18,7 @@ object MembershipFunctions {
     )
 
     // -------------------------------------------------------------------------
-    // TINGGI BADAN (cm) – contoh untuk putra junior/senior
+    // TINGGI BADAN (cm) – norma voli putra (min 183.5, ideal 192.5, max 201.5)
     // -------------------------------------------------------------------------
     val tinggiBadan: Map<FuzzySet, MembershipFunction> = mapOf(
         FuzzySet.LEMAH to MembershipFunction(MfType.TRAPEZOID, 150.0, 150.0, 165.0, 172.0),
@@ -29,18 +29,18 @@ object MembershipFunctions {
     )
 
     // -------------------------------------------------------------------------
-    // PANJANG LENGAN / ARM SPAN (cm)
+    // PANJANG LENGAN / ARM SPAN (cm) – norma voli (min 66.0, ideal 75.0, max 84.0)
     // -------------------------------------------------------------------------
     val panjangLengan: Map<FuzzySet, MembershipFunction> = mapOf(
-        FuzzySet.LEMAH to MembershipFunction(MfType.TRAPEZOID, 150.0, 150.0, 168.0, 175.0),
-        FuzzySet.KURANG to MembershipFunction(MfType.TRIANGLE, 170.0, 178.0, 186.0),
-        FuzzySet.BAIK to MembershipFunction(MfType.TRIANGLE, 182.0, 190.0, 198.0),
-        FuzzySet.SANGAT_BAIK to MembershipFunction(MfType.TRIANGLE, 194.0, 202.0, 210.0),
-        FuzzySet.ISTIMEWA to MembershipFunction(MfType.TRAPEZOID, 206.0, 215.0, 230.0, 230.0)
+        FuzzySet.LEMAH to MembershipFunction(MfType.TRAPEZOID, 50.0, 50.0, 64.0, 68.0),
+        FuzzySet.KURANG to MembershipFunction(MfType.TRIANGLE, 66.0, 70.0, 74.0),
+        FuzzySet.BAIK to MembershipFunction(MfType.TRIANGLE, 72.0, 75.0, 78.0),
+        FuzzySet.SANGAT_BAIK to MembershipFunction(MfType.TRIANGLE, 76.0, 80.0, 84.0),
+        FuzzySet.ISTIMEWA to MembershipFunction(MfType.TRAPEZOID, 82.0, 85.0, 100.0, 100.0)
     )
 
     // -------------------------------------------------------------------------
-    // POWER TUNGKAI – Vertical Jump (cm)
+    // POWER TUNGKAI – Vertical Jump (cm) – norma (min 26.25, ideal 53.25, max 80.25)
     // -------------------------------------------------------------------------
     val powerTungkai: Map<FuzzySet, MembershipFunction> = mapOf(
         FuzzySet.LEMAH to MembershipFunction(MfType.TRAPEZOID, 20.0, 20.0, 35.0, 42.0),

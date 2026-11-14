@@ -85,7 +85,8 @@ fun SibatvoliApp() {
             is NavScreen.HasilAnalisis -> {
                 HasilAnalisisRoute(
                     athleteId = screen.athleteId,
-                    onSelesai = { currentScreen = NavScreen.Dashboard }
+                    onSelesai = { currentScreen = NavScreen.Dashboard },
+                    onEditPengukuran = { athleteId -> currentScreen = NavScreen.InputPengukuran(athleteId) }
                 )
             }
         }

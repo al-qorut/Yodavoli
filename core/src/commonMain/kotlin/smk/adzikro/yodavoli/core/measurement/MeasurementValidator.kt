@@ -18,11 +18,12 @@ object MeasurementValidator {
      * Memvalidasi satu nilai berdasarkan kode sub-indikator.
      */
     fun validate(code: String, value: Double): ValidationResult {
-        if (value.isNaN() || value.isInfinite()) {
-            return ValidationResult.Invalid("Nilai tidak valid")
+        if (value.isNaN() || value.isInfinite() || value <= 0.0) {
+            return ValidationResult.Invalid("Nilai harus berupa angka positif yang valid")
         }
 
-        val norm = NormRange.get(code)
+        val normalizedCode = NormRange.normalizeCode(code)
+        val norm = NormRange.get(normalizedCode)
             ?: return ValidationResult.Invalid("Kode sub-indikator tidak dikenal: $code")
 
         return when {
@@ -44,12 +45,13 @@ object MeasurementValidator {
         val warnings = mutableListOf<String>()
 
         items.forEach { item ->
-            when (val result = validate(item.subIndicatorCode, item.value)) {
+            val normalizedCode = NormRange.normalizeCode(item.subIndicatorCode)
+            when (val result = validate(normalizedCode, item.value)) {
                 is ValidationResult.Invalid -> {
-                    invalids.add("${item.subIndicatorCode}: ${result.message}")
+                    invalids.add("$normalizedCode: ${result.message}")
                 }
                 is ValidationResult.OutOfRange -> {
-                    warnings.add("${item.subIndicatorCode}: ${result.message}")
+                    warnings.add("$normalizedCode: ${result.message}")
                 }
                 ValidationResult.Valid -> Unit
             }

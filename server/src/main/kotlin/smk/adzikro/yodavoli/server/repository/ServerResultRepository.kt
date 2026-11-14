@@ -1,6 +1,7 @@
 package smk.adzikro.yodavoli.server.repository
 
 import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -51,8 +52,8 @@ class ServerResultRepository : ResultRepository {
             val list = transaction {
                 TalentResults.selectAll()
                     .where { TalentResults.athleteId eq UUID.fromString(athleteId) }
+                    .orderBy(TalentResults.createdAt, SortOrder.DESC)
                     .map { it.toDomain() }
-                    .sortedByDescending { it.timestamp }
             }
             Result.success(list)
         } catch (e: Exception) {
@@ -65,8 +66,9 @@ class ServerResultRepository : ResultRepository {
             val latest = transaction {
                 TalentResults.selectAll()
                     .where { TalentResults.athleteId eq UUID.fromString(athleteId) }
+                    .orderBy(TalentResults.createdAt, SortOrder.DESC)
                     .map { it.toDomain() }
-                    .maxByOrNull { it.timestamp }
+                    .firstOrNull()
             }
             Result.success(latest)
         } catch (e: Exception) {
@@ -79,9 +81,10 @@ class ServerResultRepository : ResultRepository {
             // Ambil hasil terbaru per atlet, lalu urutkan skor tertinggi
             val ranking = transaction {
                 TalentResults.selectAll()
+                    .orderBy(TalentResults.createdAt, SortOrder.DESC)
                     .map { it.toDomain() }
                     .groupBy { it.athleteId }
-                    .mapValues { (_, results) -> results.maxByOrNull { it.timestamp }!! }
+                    .mapValues { (_, results) -> results.first() }
                     .values
                     .sortedByDescending { it.finalScore }
                     .take(limit)

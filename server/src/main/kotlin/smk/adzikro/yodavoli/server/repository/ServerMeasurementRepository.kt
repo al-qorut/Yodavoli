@@ -1,5 +1,6 @@
 package smk.adzikro.yodavoli.server.repository
 
+import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -7,6 +8,7 @@ import smk.adzikro.yodavoli.core.measurement.IndicatorType
 import smk.adzikro.yodavoli.core.measurement.Measurement
 import smk.adzikro.yodavoli.core.measurement.MeasurementRepository
 import smk.adzikro.yodavoli.core.measurement.MeasurementSessionDraft
+import smk.adzikro.yodavoli.core.measurement.NormRange
 import smk.adzikro.yodavoli.server.database.Measurements
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -27,6 +29,7 @@ class ServerMeasurementRepository : MeasurementRepository {
             transaction {
                 session.items.forEach { item ->
                     val id = UUID.randomUUID()
+                    val normalizedCode = NormRange.normalizeCode(item.subIndicatorCode)
                     Measurements.insert {
                         it[Measurements.id] = id
                         it[athleteId] = UUID.fromString(session.athleteId)
@@ -35,7 +38,7 @@ class ServerMeasurementRepository : MeasurementRepository {
                             ZoneOffset.UTC
                         )
                         it[indicatorType] = item.indicatorType.name
-                        it[subIndicatorCode] = item.subIndicatorCode
+                        it[subIndicatorCode] = normalizedCode
                         it[value] = item.value
                         it[unit] = item.unit
                     }
@@ -46,7 +49,7 @@ class ServerMeasurementRepository : MeasurementRepository {
                             athleteId = session.athleteId,
                             date = session.date,
                             indicatorType = item.indicatorType,
-                            subIndicatorCode = item.subIndicatorCode,
+                            subIndicatorCode = normalizedCode,
                             value = item.value,
                             unit = item.unit
                         )
@@ -65,6 +68,7 @@ class ServerMeasurementRepository : MeasurementRepository {
             val list = transaction {
                 Measurements.selectAll()
                     .where { Measurements.athleteId eq UUID.fromString(athleteId) }
+                    .orderBy(Measurements.createdAt, SortOrder.DESC)
                     .map { row ->
                         Measurement(
                             id = row[Measurements.id].value.toString(),
@@ -73,12 +77,11 @@ class ServerMeasurementRepository : MeasurementRepository {
                                 .toInstant(ZoneOffset.UTC)
                                 .toKotlinInstant(),
                             indicatorType = IndicatorType.valueOf(row[Measurements.indicatorType]),
-                            subIndicatorCode = row[Measurements.subIndicatorCode],
+                            subIndicatorCode = NormRange.normalizeCode(row[Measurements.subIndicatorCode]),
                             value = row[Measurements.value],
                             unit = row[Measurements.unit]
                         )
                     }
-                    .sortedByDescending { it.date }
             }
             Result.success(list)
         } catch (e: Exception) {
@@ -91,7 +94,9 @@ class ServerMeasurementRepository : MeasurementRepository {
             val list = transaction {
                 Measurements.selectAll()
                     .where { Measurements.athleteId eq UUID.fromString(athleteId) }
+                    .orderBy(Measurements.createdAt, SortOrder.DESC)
                     .map { row ->
+                        val code = NormRange.normalizeCode(row[Measurements.subIndicatorCode])
                         Measurement(
                             id = row[Measurements.id].value.toString(),
                             athleteId = row[Measurements.athleteId].toString(),
@@ -99,13 +104,13 @@ class ServerMeasurementRepository : MeasurementRepository {
                                 .toInstant(ZoneOffset.UTC)
                                 .toKotlinInstant(),
                             indicatorType = IndicatorType.valueOf(row[Measurements.indicatorType]),
-                            subIndicatorCode = row[Measurements.subIndicatorCode],
+                            subIndicatorCode = code,
                             value = row[Measurements.value],
                             unit = row[Measurements.unit]
                         )
                     }
                     .groupBy { it.subIndicatorCode }
-                    .mapValues { (_, measurements) -> measurements.maxByOrNull { it.date }!! }
+                    .mapValues { (_, measurements) -> measurements.first() }
                     .values
                     .toList()
             }

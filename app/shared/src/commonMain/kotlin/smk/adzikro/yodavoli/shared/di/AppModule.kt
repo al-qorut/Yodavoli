@@ -55,7 +55,7 @@ val appModule = module {
     viewModel { AddAthleteViewModel(athleteUseCases = get()) }
     viewModel { AthleteListViewModel(athleteUseCases = get(), analysisApi = get()) }
     viewModel { IdentifyTalentViewModel(identifyTalentUseCase = get()) }
-    viewModel { InputPengukuranViewModel(saveMeasurementSessionUseCase = get(), identifyTalentUseCase = get()) }
+    viewModel { InputPengukuranViewModel(measurementRepository = get(), saveMeasurementSessionUseCase = get(), analysisApi = get(), identifyTalentUseCase = get()) }
 }
 
 fun initKoin(appDeclaration: KoinAppDeclaration = {}) {

@@ -9,19 +9,14 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import org.jetbrains.exposed.sql.insert
-import org.jetbrains.exposed.sql.selectAll
-import org.jetbrains.exposed.sql.transactions.transaction
 import smk.adzikro.yodavoli.core.data.dto.MeasurementDto
 import smk.adzikro.yodavoli.core.measurement.IndicatorType
 import smk.adzikro.yodavoli.core.measurement.Measurement
-import smk.adzikro.yodavoli.server.database.Measurements
-import java.time.LocalDateTime
-import java.time.ZoneOffset
-import java.util.UUID
+import smk.adzikro.yodavoli.core.measurement.MeasurementItemDraft
+import smk.adzikro.yodavoli.core.measurement.MeasurementSessionDraft
+import smk.adzikro.yodavoli.core.measurement.NormRange
+import smk.adzikro.yodavoli.server.repository.ServerMeasurementRepository
 import kotlin.time.Instant
-import kotlin.time.toJavaInstant
-import kotlin.time.toKotlinInstant
 
 @Serializable
 data class MeasurementItemRequest(
@@ -39,6 +34,8 @@ data class MeasurementSessionRequest(
 )
 
 fun Route.measurementRoutes() {
+    val repository = ServerMeasurementRepository()
+
     route("/measurements") {
 
         post("/session") {
@@ -56,61 +53,68 @@ fun Route.measurementRoutes() {
                 kotlin.time.Clock.System.now()
             }
 
-            val saved = mutableListOf<Measurement>()
-            transaction {
-                session.items.forEach { item ->
-                    val id = UUID.randomUUID()
-                    Measurements.insert {
-                        it[Measurements.id] = id
-                        it[athleteId] = UUID.fromString(session.athleteId)
-                        it[measuredAt] = LocalDateTime.ofInstant(
-                            parsedDate.toJavaInstant(),
-                            ZoneOffset.UTC
-                        )
-                        it[indicatorType] = item.indicatorType
-                        it[subIndicatorCode] = item.subIndicatorCode
-                        it[value] = item.value
-                        it[unit] = item.unit
+            val sessionDraft = MeasurementSessionDraft(
+                athleteId = session.athleteId,
+                date = parsedDate,
+                items = session.items.map { item ->
+                    val normalizedCode = NormRange.normalizeCode(item.subIndicatorCode)
+                    val indicatorType = try {
+                        IndicatorType.valueOf(item.indicatorType)
+                    } catch (e: Exception) {
+                        when {
+                            normalizedCode.startsWith("ANT_") -> IndicatorType.ANTHROPOMETRIC
+                            normalizedCode.startsWith("FIS_") -> IndicatorType.PHYSIOLOGICAL
+                            normalizedCode.startsWith("BIO_") -> IndicatorType.BIOMOTOR
+                            normalizedCode.startsWith("PSI_") -> IndicatorType.PSYCHOLOGICAL
+                            else -> IndicatorType.TECHNICAL
+                        }
                     }
-                    saved.add(
-                        Measurement(
-                            id = id.toString(),
-                            athleteId = session.athleteId,
-                            date = parsedDate,
-                            indicatorType = IndicatorType.valueOf(item.indicatorType),
-                            subIndicatorCode = item.subIndicatorCode,
-                            value = item.value,
-                            unit = item.unit
-                        )
+                    MeasurementItemDraft(
+                        indicatorType = indicatorType,
+                        subIndicatorCode = normalizedCode,
+                        value = item.value,
+                        unit = item.unit
                     )
                 }
-            }
-            call.respond(HttpStatusCode.Created, saved.map { it.toDto() })
+            )
+
+            repository.saveSession(sessionDraft).fold(
+                onSuccess = { saved ->
+                    call.respond(HttpStatusCode.Created, saved.map { it.toDto() })
+                },
+                onFailure = { e ->
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to (e.message ?: "Gagal menyimpan sesi pengukuran"))
+                    )
+                }
+            )
         }
 
         get("/history/{athleteId}") {
             val athleteId = call.parameters["athleteId"]!!
-            val list = transaction {
-                Measurements.selectAll()
-                    .where { Measurements.athleteId eq UUID.fromString(athleteId) }
-                    .map { it.toMeasurement() }
-                    .sortedByDescending { it.date }
-            }
-            call.respond(list.map { it.toDto() })
+            repository.getHistory(athleteId).fold(
+                onSuccess = { list -> call.respond(list.map { it.toDto() }) },
+                onFailure = { e ->
+                    call.respond(
+                        HttpStatusCode.InternalServerError,
+                        mapOf("error" to (e.message ?: "Gagal memuat riwayat"))
+                    )
+                }
+            )
         }
 
         get("/latest/{athleteId}") {
             val athleteId = call.parameters["athleteId"]!!
-            val list = transaction {
-                Measurements.selectAll()
-                    .where { Measurements.athleteId eq UUID.fromString(athleteId) }
-                    .map { it.toMeasurement() }
-                    .groupBy { it.subIndicatorCode }
-                    .mapValues { (_, v) -> v.maxByOrNull { it.date }!! }
-                    .values
-                    .toList()
-            }
-            call.respond(list.map { it.toDto() })
+            repository.getLatest(athleteId).fold(
+                onSuccess = { list -> call.respond(list.map { it.toDto() }) },
+                onFailure = { e ->
+                    call.respond(
+                        HttpStatusCode.InternalServerError,
+                        mapOf("error" to (e.message ?: "Gagal memuat data terbaru"))
+                    )
+                }
+            )
         }
     }
 }
@@ -123,14 +127,4 @@ private fun Measurement.toDto() = MeasurementDto(
     subIndicatorCode = subIndicatorCode,
     value = value,
     unit = unit
-)
-
-private fun org.jetbrains.exposed.sql.ResultRow.toMeasurement() = Measurement(
-    id = this[Measurements.id].value.toString(),
-    athleteId = this[Measurements.athleteId].toString(),
-    date = this[Measurements.measuredAt].toInstant(ZoneOffset.UTC).toKotlinInstant(),
-    indicatorType = IndicatorType.valueOf(this[Measurements.indicatorType]),
-    subIndicatorCode = this[Measurements.subIndicatorCode],
-    value = this[Measurements.value],
-    unit = this[Measurements.unit]
 )

@@ -27,7 +27,8 @@ object Fuzzifier {
      */
     private fun triangle(x: Double, a: Double, b: Double, c: Double): Double {
         return when {
-            x <= a || x >= c -> 0.0
+            x <= a -> if (a == b) 1.0 else 0.0
+            x >= c -> if (b == c) 1.0 else 0.0
             x == b -> 1.0
             x < b -> (x - a) / (b - a)          // sisi naik
             else -> (c - x) / (c - b)           // sisi turun
@@ -44,10 +45,11 @@ object Fuzzifier {
      */
     private fun trapezoid(x: Double, a: Double, b: Double, c: Double, d: Double): Double {
         return when {
-            x <= a || x >= d -> 0.0
+            x <= a -> if (a == b) 1.0 else 0.0
+            x >= d -> if (c == d) 1.0 else 0.0
             x in b..c -> 1.0
-            x < b -> (x - a) / (b - a)          // sisi naik
-            else -> (d - x) / (d - c)           // sisi turun
+            x < b -> if (b == a) 1.0 else (x - a) / (b - a)          // sisi naik
+            else -> if (d == c) 1.0 else (d - x) / (d - c)           // sisi turun
         }
     }
 }

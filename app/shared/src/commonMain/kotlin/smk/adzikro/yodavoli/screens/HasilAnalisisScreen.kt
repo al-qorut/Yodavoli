@@ -23,6 +23,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -32,17 +33,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import smk.adzikro.yodavoli.core.athlete.PlayerPosition
 import smk.adzikro.yodavoli.core.data.remote.AnalysisApi
+import smk.adzikro.yodavoli.core.fuzzy.TalentCategory
+import smk.adzikro.yodavoli.core.usecase.IdentifyTalentUseCase
+import smk.adzikro.yodavoli.core.usecase.ResultRepository
 import smk.adzikro.yodavoli.core.usecase.TalentIdentificationResult
 import smk.adzikro.yodavoli.theme.PrimaryBlue
 import smk.adzikro.yodavoli.theme.SecondaryAmber
+import smk.adzikro.yodavoli.theme.SibatvoliTheme
 import smk.adzikro.yodavoli.theme.SuccessGreen
 import smk.adzikro.yodavoli.theme.SurfaceWhite
 import smk.adzikro.yodavoli.theme.TextSecondary
@@ -50,24 +59,61 @@ import smk.adzikro.yodavoli.theme.TextSecondary
 @Composable
 fun HasilAnalisisRoute(
     athleteId: String,
-    onSelesai: () -> Unit
+    onSelesai: () -> Unit,
+    onEditPengukuran: (String) -> Unit
 ) {
     val analysisApi: AnalysisApi = koinInject()
+    val resultRepository: ResultRepository = koinInject()
+    val identifyTalentUseCase: IdentifyTalentUseCase = koinInject()
+
     var result by remember { mutableStateOf<TalentIdentificationResult?>(null) }
     var isLoading by remember { mutableStateOf(true) }
+    val coroutineScope = rememberCoroutineScope()
 
-    LaunchedEffect(athleteId) {
-        isLoading = true
-        analysisApi.getLatestResult(athleteId).onSuccess {
-            result = it
+    val loadResult = {
+        coroutineScope.launch {
+            isLoading = true
+            analysisApi.getLatestResult(athleteId).onSuccess { res ->
+                if (res != null) {
+                    result = res
+                } else {
+                    resultRepository.getLatestByAthlete(athleteId).onSuccess { localRes ->
+                        result = localRes ?: identifyTalentUseCase(athleteId).getOrNull()
+                    }
+                }
+            }.onFailure {
+                resultRepository.getLatestByAthlete(athleteId).onSuccess { localRes ->
+                    result = localRes ?: identifyTalentUseCase(athleteId).getOrNull()
+                }.onFailure {
+                    result = identifyTalentUseCase(athleteId).getOrNull()
+                }
+            }
+            isLoading = false
         }
-        isLoading = false
+    }
+
+    LaunchedEffect(Unit) {
+        loadResult()
     }
 
     HasilAnalisisScreen(
         result = result,
         isLoading = isLoading,
-        onSelesai = onSelesai
+        onSelesai = onSelesai,
+        onAnalisisUlang = {
+            coroutineScope.launch {
+                isLoading = true
+                analysisApi.identify(athleteId).onSuccess {
+                    result = it
+                }.onFailure {
+                    identifyTalentUseCase(athleteId).onSuccess { res ->
+                        result = res
+                    }
+                }
+                isLoading = false
+            }
+        },
+        onEditPengukuran = { onEditPengukuran(athleteId) }
     )
 }
 
@@ -75,7 +121,9 @@ fun HasilAnalisisRoute(
 fun HasilAnalisisScreen(
     result: TalentIdentificationResult? = null,
     isLoading: Boolean = false,
-    onSelesai: () -> Unit = {}
+    onSelesai: () -> Unit = {},
+    onAnalisisUlang: () -> Unit = {},
+    onEditPengukuran: () -> Unit = {}
 ) {
     val skorKeberbakatan = result?.finalScore?.toFloat() ?: 0.0f
     val rawCategory = result?.category?.toString() ?: "Belum Dianalisis"
@@ -185,7 +233,50 @@ fun HasilAnalisisScreen(
                 ) {
                     Text("Selesai & Kembali ke Dashboard", fontWeight = FontWeight.SemiBold)
                 }
+
+                OutlinedButton(
+                    onClick = onAnalisisUlang,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Analisis Ulang", fontWeight = FontWeight.SemiBold, color = PrimaryBlue)
+                }
+
+                OutlinedButton(
+                    onClick = onEditPengukuran,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Edit Pengukuran", fontWeight = FontWeight.SemiBold, color = PrimaryBlue)
+                }
             }
         }
+    }
+}
+
+@Preview
+@Composable
+fun HasilAnalisisScreenPreview() {
+    SibatvoliTheme {
+        HasilAnalisisScreen(
+            result = TalentIdentificationResult(
+                athleteId = "1",
+                finalScore = 85.0,
+                category = TalentCategory.SangatBerbakat,
+                indicatorScores = emptyMap(),
+                recommendedPosition = PlayerPosition.OUTSIDE_HITTER,
+                timestamp = kotlinx.datetime.Instant.fromEpochMilliseconds(0L),
+                isConsistentAhp = true,
+                consistencyRatio = 0.05
+            ),
+            isLoading = false,
+            onSelesai = {},
+            onAnalisisUlang = {},
+            onEditPengukuran = {}
+        )
     }
 }

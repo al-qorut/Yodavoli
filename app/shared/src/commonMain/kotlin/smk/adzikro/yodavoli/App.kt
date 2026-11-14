@@ -1,16 +1,24 @@
 package smk.adzikro.yodavoli
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import smk.adzikro.yodavoli.core.auth.AuthRepository
 import smk.adzikro.yodavoli.screens.AddAthleteRoute
 import smk.adzikro.yodavoli.screens.DashboardRoute
 import smk.adzikro.yodavoli.screens.HasilAnalisisRoute
@@ -32,66 +40,92 @@ fun App() {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
+            val authRepository: AuthRepository = koinInject()
+            val coroutineScope = rememberCoroutineScope()
             var currentScreen by remember { mutableStateOf<Screen>(Screen.Login) }
+            var isCheckingSession by remember { mutableStateOf(true) }
 
-            when (val screen = currentScreen) {
-                is Screen.Login -> {
-                    val loginViewModel: LoginViewModel = koinViewModel()
-                    LoginRoute(
-                        viewModel = loginViewModel,
-                        onLoginSuccess = { currentScreen = Screen.Dashboard },
-                        onNavigateToRegister = { currentScreen = Screen.Register }
-                    )
+            LaunchedEffect(Unit) {
+                val session = authRepository.getCurrentSession()
+                if (session != null) {
+                    currentScreen = Screen.Dashboard
                 }
+                isCheckingSession = false
+            }
 
-                is Screen.Register -> {
-                    val registerViewModel: RegisterViewModel = koinViewModel()
-                    RegisterRoute(
-                        viewModel = registerViewModel,
-                        onRegisterSuccess = { currentScreen = Screen.Dashboard },
-                        onNavigateToLogin = { currentScreen = Screen.Login }
-                    )
+            if (isCheckingSession) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
                 }
+            } else {
+                when (val screen = currentScreen) {
+                    is Screen.Login -> {
+                        val loginViewModel: LoginViewModel = koinViewModel()
+                        LoginRoute(
+                            viewModel = loginViewModel,
+                            onLoginSuccess = { currentScreen = Screen.Dashboard },
+                            onNavigateToRegister = { currentScreen = Screen.Register }
+                        )
+                    }
 
-                is Screen.Dashboard -> {
-                    val athleteViewModel: AthleteListViewModel = koinViewModel()
-                    DashboardRoute(
-                        viewModel = athleteViewModel,
-                        onMulaiIdentifikasi = { athleteId ->
-                            currentScreen = Screen.InputPengukuran(athleteId)
-                        },
-                        onLihatHasil = { athleteId ->
-                            currentScreen = Screen.HasilAnalisis(athleteId)
-                        },
-                        onTambahAtlet = { currentScreen = Screen.AddAthlete },
-                        onLogout = { currentScreen = Screen.Login }
-                    )
-                }
+                    is Screen.Register -> {
+                        val registerViewModel: RegisterViewModel = koinViewModel()
+                        RegisterRoute(
+                            viewModel = registerViewModel,
+                            onRegisterSuccess = { currentScreen = Screen.Dashboard },
+                            onNavigateToLogin = { currentScreen = Screen.Login }
+                        )
+                    }
 
-                is Screen.AddAthlete -> {
-                    val addAthleteViewModel: AddAthleteViewModel = koinViewModel()
-                    AddAthleteRoute(
-                        viewModel = addAthleteViewModel,
-                        onSaveSuccess = { currentScreen = Screen.Dashboard },
-                        onBack = { currentScreen = Screen.Dashboard }
-                    )
-                }
+                    is Screen.Dashboard -> {
+                        val athleteViewModel: AthleteListViewModel = koinViewModel()
+                        DashboardRoute(
+                            viewModel = athleteViewModel,
+                            onMulaiIdentifikasi = { athleteId ->
+                                currentScreen = Screen.InputPengukuran(athleteId)
+                            },
+                            onLihatHasil = { athleteId ->
+                                currentScreen = Screen.HasilAnalisis(athleteId)
+                            },
+                            onTambahAtlet = { currentScreen = Screen.AddAthlete },
+                            onLogout = {
+                                coroutineScope.launch {
+                                    authRepository.logout()
+                                }
+                                currentScreen = Screen.Login
+                            }
+                        )
+                    }
 
-                is Screen.InputPengukuran -> {
-                    val viewModel: InputPengukuranViewModel = koinViewModel()
-                    InputPengukuranRoute(
-                        athleteId = screen.athleteId,
-                        onNavigateToHasil = { athleteId -> currentScreen = Screen.HasilAnalisis(athleteId) },
-                        onBack = { currentScreen = Screen.Dashboard },
-                        viewModel = viewModel
-                    )
-                }
+                    is Screen.AddAthlete -> {
+                        val addAthleteViewModel: AddAthleteViewModel = koinViewModel()
+                        AddAthleteRoute(
+                            viewModel = addAthleteViewModel,
+                            onSaveSuccess = { currentScreen = Screen.Dashboard },
+                            onBack = { currentScreen = Screen.Dashboard }
+                        )
+                    }
 
-                is Screen.HasilAnalisis -> {
-                    HasilAnalisisRoute(
-                        athleteId = screen.athleteId,
-                        onSelesai = { currentScreen = Screen.Dashboard }
-                    )
+                    is Screen.InputPengukuran -> {
+                        val viewModel: InputPengukuranViewModel = koinViewModel()
+                        InputPengukuranRoute(
+                            athleteId = screen.athleteId,
+                            onNavigateToHasil = { athleteId -> currentScreen = Screen.HasilAnalisis(athleteId) },
+                            onBack = { currentScreen = Screen.Dashboard },
+                            viewModel = viewModel
+                        )
+                    }
+
+                    is Screen.HasilAnalisis -> {
+                        HasilAnalisisRoute(
+                            athleteId = screen.athleteId,
+                            onSelesai = { currentScreen = Screen.Dashboard },
+                            onEditPengukuran = { athleteId -> currentScreen = Screen.InputPengukuran(athleteId) }
+                        )
+                    }
                 }
             }
         }

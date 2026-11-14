@@ -7,8 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import smk.adzikro.yodavoli.core.data.remote.AnalysisApi
 import smk.adzikro.yodavoli.core.measurement.IndicatorType
 import smk.adzikro.yodavoli.core.measurement.MeasurementItemDraft
+import smk.adzikro.yodavoli.core.measurement.MeasurementRepository
 import smk.adzikro.yodavoli.core.measurement.MeasurementSessionDraft
 import smk.adzikro.yodavoli.core.measurement.NormRange
 import smk.adzikro.yodavoli.core.measurement.SaveMeasurementSessionUseCase
@@ -23,44 +25,79 @@ data class InputPengukuranUiState(
 )
 
 class InputPengukuranViewModel(
+    private val measurementRepository: MeasurementRepository,
     private val saveMeasurementSessionUseCase: SaveMeasurementSessionUseCase,
+    private val analysisApi: AnalysisApi,
     private val identifyTalentUseCase: IdentifyTalentUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(InputPengukuranUiState())
     val uiState: StateFlow<InputPengukuranUiState> = _uiState.asStateFlow()
 
+    private val _existingMeasurements = MutableStateFlow<Map<String, Double>>(emptyMap())
+    val existingMeasurements: StateFlow<Map<String, Double>> = _existingMeasurements.asStateFlow()
+
+    fun loadExistingMeasurements(athleteId: String) {
+        _uiState.update { InputPengukuranUiState() } // Reset UI state (isSuccess = false) agar tidak langsung auto-navigate
+        viewModelScope.launch {
+            measurementRepository.getLatest(athleteId).onSuccess { list ->
+                val map = list.associate { NormRange.normalizeCode(it.subIndicatorCode) to it.value }
+                _existingMeasurements.value = map
+            }
+        }
+    }
+
+    fun resetUiState() {
+        _uiState.update { InputPengukuranUiState() }
+    }
+
     fun saveMeasurements(athleteId: String, inputs: Map<String, Double>) {
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null, warnings = emptyList()) }
 
-            // Auto-fill missing or empty inputs with ideal values from NormRange
-            val completeInputs = NormRange.norms.mapKeys { it.key }.mapValues { (code, norm) ->
-                inputs[code] ?: norm.ideal
+            if (inputs.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = "Harap isi setidaknya satu data pengukuran sebelum menyimpan."
+                    )
+                }
+                return@launch
             }
 
-            // 1. Konversi Map dari UI ke List<MeasurementItemDraft>
-            val items = completeInputs.mapNotNull { (code, value) ->
-                val norm = NormRange.get(code)
+            // 1. Konversi Map dari UI (hanya nilai yang diinput oleh user) ke List<MeasurementItemDraft>
+            val items = inputs.mapNotNull { (code, value) ->
+                val normalizedCode = NormRange.normalizeCode(code)
+                val norm = NormRange.get(normalizedCode)
                 val unit = norm?.unit ?: ""
 
                 val indicatorType = when {
-                    code.startsWith("ANT_") -> IndicatorType.ANTHROPOMETRIC
-                    code.startsWith("FIS_") -> IndicatorType.PHYSIOLOGICAL
-                    code.startsWith("BIO_") -> IndicatorType.BIOMOTOR
-                    code.startsWith("PSI_") -> IndicatorType.PSYCHOLOGICAL
-                    code.startsWith("TEK_") -> IndicatorType.TECHNICAL
+                    normalizedCode.startsWith("ANT_") -> IndicatorType.ANTHROPOMETRIC
+                    normalizedCode.startsWith("FIS_") -> IndicatorType.PHYSIOLOGICAL
+                    normalizedCode.startsWith("BIO_") -> IndicatorType.BIOMOTOR
+                    normalizedCode.startsWith("PSI_") -> IndicatorType.PSYCHOLOGICAL
+                    normalizedCode.startsWith("TEK_") -> IndicatorType.TECHNICAL
                     else -> null
                 }
 
                 if (indicatorType != null) {
                     MeasurementItemDraft(
                         indicatorType = indicatorType,
-                        subIndicatorCode = code,
+                        subIndicatorCode = normalizedCode,
                         value = value,
                         unit = unit
                     )
                 } else null
+            }
+
+            if (items.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        errorMessage = "Tidak ada data pengukuran yang valid untuk disimpan."
+                    )
+                }
+                return@launch
             }
 
             // 2. Buat Draft Sesi
@@ -74,8 +111,8 @@ class InputPengukuranViewModel(
             val result = saveMeasurementSessionUseCase(sessionDraft)
 
             result.onSuccess { saveResult ->
-                // 4. Jalankan Identifikasi Bakat (Talent Identification)
-                identifyTalentUseCase(athleteId = athleteId).fold(
+                // 4. Panggil API Analisis di Server, jika gagal/offline gunakan fallback analisis lokal
+                analysisApi.identify(athleteId = athleteId).fold(
                     onSuccess = {
                         _uiState.update {
                             it.copy(
@@ -86,14 +123,25 @@ class InputPengukuranViewModel(
                         }
                     },
                     onFailure = {
-                        // Tetap anggap sukses simpan meskipun identifikasi ada kendala minor
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                isSuccess = true,
-                                warnings = saveResult.warnings
-                            )
-                        }
+                        identifyTalentUseCase(athleteId = athleteId).fold(
+                            onSuccess = {
+                                _uiState.update {
+                                    it.copy(
+                                        isSaving = false,
+                                        isSuccess = true,
+                                        warnings = saveResult.warnings
+                                    )
+                                }
+                            },
+                            onFailure = { exception ->
+                                _uiState.update {
+                                    it.copy(
+                                        isSaving = false,
+                                        errorMessage = exception.message ?: "Gagal menjalankan analisis."
+                                    )
+                                }
+                            }
+                        )
                     }
                 )
             }.onFailure { exception ->

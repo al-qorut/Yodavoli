@@ -58,6 +58,7 @@ import smk.adzikro.yodavoli.utils.myDebug
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InputPengukuranScreen(
+    initialValues: Map<String, Double> = emptyMap(),
     onSelesai: (Map<String, Double>) -> Unit, // Mengirimkan Map<Code, Value> ke ViewModel
     onBack: () -> Unit
 ) {
@@ -67,10 +68,16 @@ fun InputPengukuranScreen(
     // State Terpusat: Menyimpan semua nilai input berdasarkan kode sub-indikator
     val inputValues = remember { mutableStateMapOf<String, String>() }
 
+    LaunchedEffect(initialValues) {
+        initialValues.forEach { (code, value) ->
+            inputValues[code] = value.toString()
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Input Pengukuran Atlet") },
+                title = { Text("Edit & Input Pengukuran Atlet") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -320,12 +327,22 @@ fun InputPengukuranRoute(
     viewModel: InputPengukuranViewModel // Inject via Koin
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val existingMeasurements by viewModel.existingMeasurements.collectAsStateWithLifecycle()
 
-    // 1. Tangani Error (Data Invalid)
+    LaunchedEffect(athleteId) {
+        viewModel.loadExistingMeasurements(athleteId)
+    }
+
+    // 1. Tangani Error (Data Invalid / Pemberitahuan)
     if (uiState.errorMessage != null) {
+        val titleText = if (uiState.errorMessage!!.contains("Validasi") || uiState.errorMessage!!.contains("tidak valid") || uiState.errorMessage!!.contains("Harap isi")) {
+            "Validasi Gagal"
+        } else {
+            "Pemberitahuan"
+        }
         AlertDialog(
             onDismissRequest = { viewModel.clearError() },
-            title = { Text("Validasi Gagal") },
+            title = { Text(titleText) },
             text = { Text(uiState.errorMessage!!) },
             confirmButton = {
                 Button(onClick = { viewModel.clearError() }) { Text("Tutup") }
@@ -378,6 +395,7 @@ fun InputPengukuranRoute(
 
     // 4. Panggil UI Utama
     InputPengukuranScreen(
+        initialValues = existingMeasurements,
         onSelesai = { dataMap ->
             myDebug("ini hasil $dataMap")
             viewModel.saveMeasurements(athleteId = athleteId, inputs = dataMap)
