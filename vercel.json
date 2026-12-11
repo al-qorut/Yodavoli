@@ -1,0 +1,24 @@
+{
+  "$schema": "https://vercel.sh",
+  "installCommand": "curl -s https://corretto.aws | tar -xz && mv amazon-corretto-* jdk",
+  "buildCommand": "JAVA_HOME=$PWD/jdk PATH=$PWD/jdk/bin:$PATH ./gradlew wasmJsBrowserDistribution",
+  "outputDirectory": "composeApp/build/dist/wasmJs/productionExecutable",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)\\.wasm",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/wasm"
+        }
+      ]
+    }
+  ]
+}
+
