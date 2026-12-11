@@ -25,8 +25,8 @@ import kotlinx.serialization.json.Json
  */
 object ApiClient {
 
-    private const val DEFAULT_BASE_URL = "http://localhost:8080/" // ganti sesuai environment
-
+    //private const val DEFAULT_BASE_URL = "http://localhost:8080/" // ganti sesuai environment
+    private const val DEFAULT_BASE_URL = "https://appointments-lecture-speeds-star.trycloudflare.com"
     val json = Json {
         prettyPrint = true
         isLenient = true
