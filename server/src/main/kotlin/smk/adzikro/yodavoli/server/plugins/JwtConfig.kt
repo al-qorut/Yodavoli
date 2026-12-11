@@ -10,7 +10,8 @@ import io.ktor.server.auth.jwt.jwt
 import java.util.Date
 
 object JwtConfig {
-    private const val SECRET = "sibatvoli-secret-key-ganti-di-production"
+  //  private const val SECRET = "sibatvoli-secret-key-ganti-di-production"
+    private val SECRET = System.getenv("JWT_SECRET") ?: "sibatvoli-secret-key-ganti-di-production"
     private const val ISSUER = "sibatvoli.app"
     private const val AUDIENCE = "sibatvoli.users"
     const val REALM = "SIBATVOLI Auth"

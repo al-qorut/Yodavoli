@@ -38,6 +38,7 @@ dependencies {
     // Database
     implementation(libs.h2)                // development
     implementation(libs.postgresql)     // production
+    implementation(libs.hikari)
 
     // Auth
     implementation(libs.java.jwt)

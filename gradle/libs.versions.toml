@@ -30,7 +30,7 @@ exposed = "0.56.0"
 # Database
 h2 = "2.3.232"
 postgresql = "42.7.4"
-
+hikari = "5.1.0"
 # Auth
 java-jwt = "4.4.0"
 jbcrypt = "0.4"
@@ -106,7 +106,7 @@ exposed-java-time = { module = "org.jetbrains.exposed:exposed-java-time", versio
 # ===== Database Drivers =====
 h2 = { module = "com.h2database:h2", version.ref = "h2" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
-
+hikari = {module ="com.zaxxer:HikariCP", version.ref ="hikari"}
 # ===== Auth =====
 java-jwt = { module = "com.auth0:java-jwt", version.ref = "java-jwt" }
 jbcrypt = { module = "org.mindrot:jbcrypt", version.ref = "jbcrypt" }
