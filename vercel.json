@@ -1,6 +1,6 @@
 {
   "$schema": "https://vercel.sh",
-  "installCommand": "curl -sL https://corretto.aws | tar -xz && mv amazon-corretto-* jdk",
+  "installCommand": "curl -sL https://adoptium.net -o jdk.tar.gz && mkdir -p jdk && tar -xzf jdk.tar.gz -C jdk --strip-components=1 && rm jdk.tar.gz",
   "buildCommand": "JAVA_HOME=$PWD/jdk PATH=$PWD/jdk/bin:$PATH ./gradlew :app:webApp:wasmJsBrowserDistribution",
   "outputDirectory": "app/webApp/build/dist/wasmJs/productionExecutable",
   "rewrites": [
