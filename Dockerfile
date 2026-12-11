@@ -1,26 +1,17 @@
-# Tahap 1: Build aplikasi menggunakan JDK 17 (Kompatibel dengan AGP 9 & Gradle 9)
+# Tahap 1: Build aplikasi menggunakan Azul Zulu JDK 21
 FROM azul/zulu-openjdk:21-latest AS build
 WORKDIR /app
 
-# Salin file Gradle wrapper & konfigurasi terlebih dahulu untuk efisiensi cache Docker
-COPY gradlew .
-COPY gradle gradle
-COPY build.gradle.kts .
-COPY settings.gradle.kts .
-COPY gradle/libs.versions.toml gradle/
-
-# Beri izin eksekusi wrapper
-RUN chmod +x ./gradlew
-#RUN chmod +x gradlew
-
-# Salin source code seluruh modul
+# Salin seluruh source code proyek KMP
 COPY . .
-#COPY server server
 
-# Bangun Fat JAR khusus modul :server tanpa menjalankan test yang tidak perlu di tahap build container
+# Bersihkan line-ending Windows (CRLF) jika ada dan beri izin eksekusi pada gradlew
+RUN sed -i 's/\r$//' gradlew && chmod +x gradlew
+
+# Bangun Fat JAR khusus modul :server tanpa menjalankan test
 RUN ./gradlew :server:buildFatJar --no-daemon -x test
 
-# Tahap 2: Runtime image JRE 17 yang ringan & cepat
+# Tahap 2: Runtime image JRE 21 yang ringan
 FROM azul/zulu-openjdk:21-jre-headless
 WORKDIR /app
 
@@ -30,6 +21,5 @@ EXPOSE 8080
 # Salin file Fat JAR dari stage build
 COPY --from=build /app/server/build/libs/*-all.jar app.jar
 
-EXPOSE 8080
-# Jalankan aplikasi dengan alokasi RAM aman (380MB) untuk Render Free Tier (512MB)
+# Jalankan aplikasi dengan alokasi RAM aman
 ENTRYPOINT ["java", "-Xmx380m", "-jar", "app.jar"]
